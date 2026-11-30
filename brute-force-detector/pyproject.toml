@@ -1,0 +1,15 @@
+[build-system]
+requires = ["setuptools"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "brute-force-detector"
+version = "0.1.0"
+requires-python = ">=3.12"
+dependencies = ["ssh-log-parser"]
+
+[project.scripts]
+bfd = "bfd_cli:main"
+
+[tool.setuptools]
+py-modules = ["brute_force", "bfd_cli"]
