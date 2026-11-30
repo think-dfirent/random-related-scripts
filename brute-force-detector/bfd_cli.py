@@ -115,7 +115,7 @@ def format_alert(alert: Alert) -> str:
 
     return "\n".join(
         [
-            f"[{alert.technique}] Brute-force from {alert.src_ip} -> {alert.success_hostname} ({alert.failure_count} failures)",
+            f"[{alert.technique}] Brute-force from {alert.src_ip} -> {hosts_text} ({alert.failure_count} failures)",
             f"  users_tried:  {users_text}",
             f"  failures:     {alert.first_failure.isoformat()} .. {alert.last_failure.isoformat()}",
             f"  success:      {alert.success_time.isoformat()} user={alert.success_user} host={alert.success_hostname}",
