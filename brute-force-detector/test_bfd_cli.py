@@ -1,7 +1,7 @@
 import gzip
 import json
 from pathlib import Path
-
+import subprocess
 import pytest
 from bfd_cli import main
 
@@ -116,7 +116,7 @@ def test_malformed_and_non_utf8_lines(tmp_path, capsys):
     assert code == 0
     out, err = capsys.readouterr()
     assert out.count("[T1110") == 1
-    assert "Processed 8 lines (1 malformed" in err
+    assert "Processed 8 lines (1 malformed, 1 ignored)" in err
 
 
 def test_rotated_files_in_reverse_order(tmp_path, capsys):
@@ -165,3 +165,129 @@ def test_multi_host_alert_header(tmp_path, capsys):
     out, err = capsys.readouterr()
     assert "1 alert" in err
     assert out.count("web01, web02") == 1
+
+
+def test_smoke():
+    result = subprocess.run(["bfd", "--help"], capture_output=True, text=True)
+    assert result.returncode == 0
+    assert "usage: bfd" in result.stdout
+    assert "--threshold" in result.stdout
+    assert "--window" in result.stdout
+    assert "--success-window" in result.stdout
+    assert "--json" in result.stdout
+    assert result.stderr == ""
+
+
+def test_mutate_threshold(tmp_path, capsys):
+    log = write_log(tmp_path, "auth.log", burst_lines())
+    code = main([log, "--threshold", "6"])
+    out, err = capsys.readouterr()
+    assert code == 0
+    assert "0 alert" in err
+    assert out == ""
+
+
+def test_mutate_window(tmp_path, capsys):
+    log = write_log(tmp_path, "auth.log", burst_lines())
+    code = main([log, "--window", "39"])
+    out, err = capsys.readouterr()
+    assert code == 0
+    assert "0 alert" in err
+    assert out == ""
+
+
+def test_mutate_success_window(tmp_path, capsys):
+    log = write_log(tmp_path, "auth.log", burst_lines())
+    code = main([log, "--success-window", "5"])
+    out, err = capsys.readouterr()
+    assert code == 0
+    assert "0 alerts" in err
+    assert out == ""
+
+
+def test_mutate_malformed(tmp_path, capsys):
+    log = write_log(
+        tmp_path,
+        "auth.log",
+        burst_lines()
+        + ["malformed auth log line"]
+        + [
+            "2025-03-07T15:47:19.552010+00:00 example-server sshd[2492205]: Invalid user oracle from 203.0.113.195 port 60112"
+        ],
+    )
+    code = main([log])
+    err = capsys.readouterr().err
+    assert code == 0
+    assert "bfd: warning:" not in err
+
+
+def test_ignored_lines(tmp_path, capsys):
+    log = write_log(
+        tmp_path,
+        "auth.log",
+        [
+            "2025-03-07T15:36:18.630644+00:00 example-server systemd-logind[808]: New session 36872 of user root."
+        ]
+        + [
+            "2025-03-07T15:47:19.552010+00:00 example-server sshd[2492205]: Invalid user oracle from 203.0.113.195 port 60112"
+        ],
+    )
+    code = main([log])
+    err = capsys.readouterr().err
+    assert code == 0
+    assert "2 ignored" in err
+    assert "bfd: warning:" not in err
+
+
+def test_alert_with_more_than_5_users(tmp_path, capsys):
+    events = [
+        auth_line(10, user="root"),
+        auth_line(20, user="nam"),
+        auth_line(30, user="b"),
+        auth_line(40, user="c"),
+        auth_line(50, user="d"),
+        auth_line(51, user="e"),
+        auth_line(55, user="taylor", result="Accepted"),
+    ]
+
+    log = write_log(tmp_path, "auth.log", events)
+    code = main([log])
+    out = capsys.readouterr().out
+    assert code == 0
+    assert "T1110.003" in out
+    assert "+1 more" in out
+    assert "root" not in out
+
+
+@pytest.mark.parametrize(
+    ("events", "expected_alert_num", "expected_alert_word"),
+    [
+        pytest.param(burst_lines(), 1, "alert", id="one alert triggered"),
+        pytest.param(
+            burst_lines()
+            + [auth_line(s) for s in (51, 52, 53, 54, 55)]
+            + [auth_line(56, "Accepted")],
+            2,
+            "alerts",
+            id="two alerts triggered",
+        ),
+    ],
+)
+def test_single_plural_alert(
+    tmp_path, capsys, events, expected_alert_num, expected_alert_word
+):
+    log = write_log(tmp_path, "auth.log", events)
+    code = main([log])
+    assert code == 0
+    assert capsys.readouterr().err.endswith(
+        f"{expected_alert_num} {expected_alert_word}\n"
+    )
+
+
+def test_first_last_failure(tmp_path, capsys):
+    log = write_log(tmp_path, "auth.log", burst_lines())
+    code = main([log])
+    out = capsys.readouterr().out
+    assert code == 0
+    assert "2026-11-25T10:00:00" in out
+    assert "2026-11-25T10:00:40" in out
