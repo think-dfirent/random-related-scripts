@@ -1,13 +1,13 @@
-import json
 import gzip
-import pytest
+import json
 from pathlib import Path
 
+import pytest
 from bfd_cli import main
 
 # Real sshd line shape that ssh_log_parser accepts.
 LINE = (
-    "2026-11-25T10:00:{sec:02d}.000000+00:00 web01 sshd[1000]: "
+    "2026-11-25T10:00:{sec:02d}.000000+00:00 {host} sshd[1000]: "
     "{result} password for {user} from {ip} port 50000 ssh2"
 )
 
@@ -16,11 +16,12 @@ def auth_line(
     sec: int,
     result: str = "Failed",
     *,
+    host: str = "web01",
     user: str = "root",
     ip: str = "203.0.113.5",
 ) -> str:
     """One sshd auth line at 10:00:<sec>. result: "Failed" or "Accepted"."""
-    return LINE.format(sec=sec, result=result, user=user, ip=ip)
+    return LINE.format(sec=sec, result=result, host=host, user=user, ip=ip)
 
 
 def burst_lines() -> list[str]:
@@ -147,3 +148,20 @@ def test_garbage_file(tmp_path, capsys):
     assert code == 0
     assert out == ""
     assert "bfd: warning" in err
+
+
+def test_multi_host_alert_header(tmp_path, capsys):
+    log = write_log(
+        tmp_path,
+        "auth.log",
+        [auth_line(s) for s in (0, 10, 20, 30)]
+        + [
+            auth_line(40, host="web02"),
+            auth_line(50, result="Accepted", host="web02"),
+        ],
+    )
+    code = main([log])
+    assert code == 0
+    out, err = capsys.readouterr()
+    assert "1 alert" in err
+    assert out.count("web01, web02") == 1
