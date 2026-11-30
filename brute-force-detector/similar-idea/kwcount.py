@@ -59,7 +59,6 @@ def format_text(result: FileHits) -> str:
 def main(argv: Sequence[str] | None = None) -> int:
     # argv=None -> argparse reads sys.argv[1:] (real run);
     # a list -> tests pass arguments directly (no subprocess).
-    breakpoint()
     args = build_parser().parse_args(argv)  # bad args: SystemExit(2)
 
     # 1) Read EVERYTHING first: an error in file 2 leaves stdout empty.

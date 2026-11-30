@@ -12,8 +12,8 @@ from dataclasses import dataclass
 from datetime import timedelta
 from typing import Any
 
-from brute_force import Alert, detect  # noqa: F401  (used once you fill main)
-from ssh_log_parser import SshEvent, summarize  # noqa: F401
+from brute_force import Alert, detect
+from ssh_log_parser import SshEvent, summarize
 
 MAX_USERS_IN_TEXT = 5
 
