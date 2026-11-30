@@ -33,9 +33,9 @@ def positive_int(value: str) -> int:
     try:
         num = int(value)
     except ValueError:
-        raise argparse.ArgumentTypeError(f"{value!r} must be a number") from None
+        raise argparse.ArgumentTypeError(f"{value!r} must be an integer") from None
     if num <= 0:
-        raise argparse.ArgumentTypeError(f"{num} must be a positive number")
+        raise argparse.ArgumentTypeError(f"{num} must be a positive integer")
     return num
 
 
@@ -148,7 +148,7 @@ def main(argv: Sequence[str] | None = None) -> int:
             print(format_alert(alert))
     alert_string = "alert" if len(alerts) == 1 else "alerts"
     print(
-        f"Processed {stats.lines} lines ({stats.malformed} malformed, {stats.ignored} ignored) -> {len(alerts)} {alert_string}",
+        f"Processed {stats.lines:,} lines ({stats.malformed} malformed, {stats.ignored} ignored) -> {len(alerts)} {alert_string}",
         file=sys.stderr,
     )
     if is_probably_wrong_file(stats):
