@@ -134,6 +134,7 @@ def main(argv: Sequence[str] | None = None) -> int:
     except OSError as error:
         print(f"bfd: {error.filename}: {error.strerror}", file=sys.stderr)
         return 2
+
     alerts: list[Alert] = detect(
         ssh_events,
         threshold=args.threshold,
@@ -145,8 +146,9 @@ def main(argv: Sequence[str] | None = None) -> int:
             print(json.dumps(alert_to_dict(alert)))
         else:
             print(format_alert(alert))
+    alert_string = "alert" if len(alerts) == 1 else "alerts"
     print(
-        f"Processed {stats.lines} lines ({stats.malformed} malformed, {stats.ignored} ignored) -> {len(alerts)} alerts",
+        f"Processed {stats.lines} lines ({stats.malformed} malformed, {stats.ignored} ignored) -> {len(alerts)} {alert_string}",
         file=sys.stderr,
     )
     if is_probably_wrong_file(stats):
