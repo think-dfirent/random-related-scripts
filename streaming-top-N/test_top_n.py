@@ -71,6 +71,7 @@ def body():
                 "2026-01-11",
                 "101.22.32.198",
             ],
+            [],
         ]
     )
 
@@ -162,7 +163,7 @@ def test_iter_rows_lazy_pull():
     stats = Stats()
     gen = iter_rows(trap_records(), header, stats)
     first_row = next(gen)
-    assert first_row["action"] == "deny"
+    assert first_row == {"date": "2026-01-10", "srcip": "101.22.32.198"}
     assert stats.rows_read == 1
     with pytest.raises(RuntimeError, match="eagerly consumed"):
         next(gen)
