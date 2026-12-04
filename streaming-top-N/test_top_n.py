@@ -59,19 +59,29 @@ def test_read_header_return_ok(records):
     ]
 
 
-def test_read_header_empty_file():
-    records = iter([])
-    with pytest.raises(ValueError):
-        read_header(records)
+@pytest.mark.parametrize(
+    ("records", "expected_msg"),
+    [
+        ([], "empty file"),
+        ([["srcip", "", "dstip"]], "empty header"),
+        ([[], ["10.10.10.20", "10.10.30.20", "8080"]], "blank"),
+        ([["src_ip", "src_ip"]], "duplicate"),
+        ([["src_ip", "src_ip "]], "duplicate"),
+        ([["src_ip", " src_ip "]], "duplicate"),
+    ],
+)
+def test_read_header_invalid(records, expected_msg):
+    with pytest.raises(ValueError, match=f"(?i){expected_msg}"):
+        read_header(iter(records))
 
 
-def test_read_header_blank_header():
-    records = iter([[], ["10.10.10.20", "10.10.30.20", "8080"]])
-    with pytest.raises(ValueError, match="empty"):
-        read_header(records)
-
-
-def test_read_header_duplicate_column():
-    records = iter([["srcip", "dstip", "dstip"]])
-    with pytest.raises(ValueError, match="duplicate"):
-        read_header(records)
+def test_read_header_strip_column_names():
+    records = iter(
+        [
+            [
+                "srcip ",
+                " srcport",
+            ]
+        ]
+    )
+    assert read_header(records) == ["srcip", "srcport"]
