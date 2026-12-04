@@ -1,3 +1,4 @@
+from collections import Counter
 from collections.abc import Callable, Iterable, Iterator
 from dataclasses import dataclass
 
@@ -25,8 +26,9 @@ def read_header(records: Iterator[list[str]]) -> list[str]:
     cleaned_header = [col.strip() for col in header]
     if any(col == "" for col in cleaned_header):
         raise ValueError("Empty column name in header")
-    if len(cleaned_header) != len(set(cleaned_header)):
-        raise ValueError("Header has duplicate columns")
+    duplicates = [col for col, count in Counter(cleaned_header).items() if count > 1]
+    if duplicates:
+        raise ValueError(f"Header has duplicate columns: {", ".join(duplicates)}")
     return cleaned_header
 
 
