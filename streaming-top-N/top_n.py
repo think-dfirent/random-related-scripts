@@ -1,9 +1,7 @@
+from collections.abc import Callable, Iterable, Iterator
 from dataclasses import dataclass
-from collections.abc import Callable, Iterator, Iterable
 
-# from typing import TypeVar
 Row = dict[str, str]
-# T = TypeVar("T")
 
 
 @dataclass

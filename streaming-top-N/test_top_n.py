@@ -3,7 +3,7 @@ from top_n import read_header
 
 
 @pytest.fixture
-def make_columns():
+def records():
     return iter(
         [
             [
@@ -32,8 +32,8 @@ def make_columns():
     )
 
 
-def test_read_header_return_ok(make_columns):
-    header = read_header(make_columns)
+def test_read_header_return_ok(records):
+    header = read_header(records)
     assert header == [
         "date",
         "time",
@@ -45,7 +45,7 @@ def test_read_header_return_ok(make_columns):
         "app",
         "action",
     ]
-    first_row = next(make_columns)
+    first_row = next(records)
     assert first_row == [
         "2026-01-10",
         "10:00",
@@ -67,11 +67,11 @@ def test_read_header_empty_file():
 
 def test_read_header_blank_header():
     records = iter([[], ["10.10.10.20", "10.10.30.20", "8080"]])
-    with pytest.raises(ValueError):
+    with pytest.raises(ValueError, match="empty"):
         read_header(records)
 
 
 def test_read_header_duplicate_column():
     records = iter([["srcip", "dstip", "dstip"]])
-    with pytest.raises(ValueError):
+    with pytest.raises(ValueError, match="duplicate"):
         read_header(records)
