@@ -67,11 +67,11 @@ def body():
             [
                 "2026-01-10",
             ],
+            [],
             [
                 "2026-01-11",
                 "101.22.32.198",
             ],
-            [],
         ]
     )
 
@@ -107,7 +107,7 @@ def test_read_header_return_ok(records):
     ("raw_records", "expected_msg"),
     [
         ([], "empty file"),
-        ([["srcip", "    ", "dstip"]], "empty header"),
+        ([["srcip", "    ", "dstip"]], "empty column"),
         ([[], ["10.10.10.20", "10.10.30.20", "8080"]], "blank"),
         ([["src_ip", "src_ip"]], "duplicate"),
         ([["src_ip", "src_ip "]], "duplicate"),

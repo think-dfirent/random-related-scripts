@@ -17,13 +17,31 @@ class TooManyKeysError(Exception): ...
 
 
 def read_header(records: Iterator[list[str]]) -> list[str]:
-    raise NotImplementedError
+    header = next(records, None)
+    if header is None:
+        raise ValueError("Empty file")
+    if not header:
+        raise ValueError("Blank header detected")
+    cleaned_header = [col.strip() for col in header]
+    if any(col == "" for col in cleaned_header):
+        raise ValueError("Empty column name in header")
+    if len(cleaned_header) != len(set(cleaned_header)):
+        raise ValueError("Header has duplicate columns")
+    return cleaned_header
 
 
 def iter_rows(
     records: Iterator[list[str]], header: list[str], stats: Stats
 ) -> Iterator[Row]:
-    raise NotImplementedError
+    for row in records:
+        stats.rows_read += 1
+        if not row:
+            stats.empty += 1
+            continue
+        if len(header) != len(row):
+            stats.malformed += 1
+            continue
+        yield dict(zip(header, row, strict=True))
 
 
 def filter_rows(
