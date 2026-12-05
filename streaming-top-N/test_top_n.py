@@ -1,6 +1,6 @@
 import pytest
 
-from top_n import Stats, filter_rows, iter_rows, read_header
+from top_n import Stats, filter_rows, iter_keys, iter_rows, read_header
 
 
 @pytest.fixture
@@ -314,3 +314,80 @@ def test_filter_rows_substring_non_match(cell_value, filter_value):
     matched_rows = list(filter_rows(iter([row]), "key", filter_value, stats))
     assert matched_rows == []
     assert stats == Stats(filtered=1)
+
+
+def test_iter_keys_return_ok():
+    stats = Stats()
+    rows = [
+        {"date": "2026-01-10", "srcip": "101.22.32.198"},
+        {"date": "2026-01-11", "srcip": "101.22.32.198"},
+        {"date": "2026-01-10", "srcip": "  "},
+        {"date": "2026-01-10", "srcip": ""},
+        {"date": "2026-01-10", "srcip": "10.10.10.2"},
+    ]
+    values = list(iter_keys(iter(rows), "srcip", stats))
+    assert values == ["101.22.32.198", "101.22.32.198", "10.10.10.2"]
+    assert stats == Stats(aggregated=3, malformed=1)
+
+
+def test_iter_keys_stripped_cell():
+    stats = Stats()
+    rows = [
+        {"date": "2026-01-10", "srcip": "101.22.32.198 "},
+        {"date": "2026-01-11", "srcip": " 101.22.32.198 "},
+    ]
+    values = list(iter_keys(iter(rows), "srcip", stats))
+    assert values == ["101.22.32.198", "101.22.32.198"]
+    assert stats == Stats(aggregated=2)
+
+
+def test_iter_keys_lazy_test():
+    def trap_body():
+        yield {"srcip": "101.22.32.198"}
+        raise RuntimeError("eagerly consumed")
+
+    stats = Stats()
+    gen = iter_keys(trap_body(), "srcip", stats)
+    value = next(gen)
+    assert value == "101.22.32.198"
+    assert stats == Stats(aggregated=1)
+    with pytest.raises(RuntimeError, match="eagerly consumed"):
+        next(gen)
+
+
+def test_pipeline_stats_invariant():
+    header = ["date", "srcip"]
+    body = iter(
+        [
+            [
+                "2026-01-10",
+                "101.22.32.198",
+            ],
+            [
+                "2026-01-10",
+                "101.22.32.100",
+            ],
+            [
+                "2026-01-10",
+                "10:00",
+                "101.22.32.198",
+                "48201",
+                "10.10.20.30",
+            ],
+            ["2026-01-10", "  "],
+            [],
+            [
+                "2026-01-11",
+                "101.22.32.198",
+            ],
+        ]
+    )
+    stats = Stats()
+    rows = iter_rows(body, header, stats)
+    matched_row = filter_rows(rows, "date", "2026-01-10", stats)
+    values = list(iter_keys(matched_row, "srcip", stats))
+    assert values == ["101.22.32.198", "101.22.32.198"]
+    assert stats == Stats(rows_read=6, empty=1, malformed=2, filtered=1, aggregated=2)
+    assert stats.rows_read == (
+        stats.empty + stats.malformed + stats.filtered + stats.aggregated
+    )
