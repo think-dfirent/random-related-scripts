@@ -1,8 +1,11 @@
+import re
 from collections import Counter
 from collections.abc import Callable, Iterable, Iterator
 from dataclasses import dataclass
 
 Row = dict[str, str]
+
+_INT_RE = re.compile(r"[+-]?[0-9]+")
 
 
 @dataclass
@@ -59,13 +62,26 @@ def filter_rows(
 
 
 def iter_keys(rows: Iterable[Row], field: str, stats: Stats) -> Iterator[str]:
-    raise NotImplementedError
+    for row in rows:
+        cell = row[field].strip()
+        if not cell:
+            stats.malformed += 1
+        else:
+            stats.aggregated += 1
+            yield cell
 
 
 def iter_values(
     rows: Iterable[Row], field: str, stats: Stats
 ) -> Iterator[tuple[Row, int]]:
-    raise NotImplementedError
+    for row in rows:
+        cell = row[field].strip()
+        if not _INT_RE.fullmatch(cell):
+            stats.malformed += 1
+            continue
+        else:
+            stats.aggregated += 1
+            yield (row, int(cell))
 
 
 def top_by_count(
