@@ -28,7 +28,7 @@ Out of scope: pandas, SQLite, multiprocessing, approximate algorithms (Space-Sav
 - One optional equality filter, parsed with `split("=", 1)` so values may contain `=`.
 - Case-insensitive (casefold() on both sides), exact match of the stripped cell.
 - Bad syntax or unknown column → exit 2.
-- Non-matching rows → `stats.filtered` (not malformed). The summary shows `matched` and `filtered`, so a typo like `Deny` vs `deny` is obvious.
+- Non-matching rows → `stats.filtered` (not malformed). The summary shows `matched` and `filtered`.
 
 ## 4. Memory model
 
