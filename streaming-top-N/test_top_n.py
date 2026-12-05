@@ -1,6 +1,6 @@
 import pytest
 
-from top_n import Stats, filter_rows, iter_keys, iter_rows, read_header
+from top_n import Stats, filter_rows, iter_keys, iter_rows, iter_values, read_header
 
 
 @pytest.fixture
@@ -388,6 +388,116 @@ def test_pipeline_stats_invariant():
     values = list(iter_keys(matched_row, "srcip", stats))
     assert values == ["101.22.32.198", "101.22.32.198"]
     assert stats == Stats(rows_read=6, empty=1, malformed=2, filtered=1, aggregated=2)
+    assert stats.rows_read == (
+        stats.empty + stats.malformed + stats.filtered + stats.aggregated
+    )
+
+
+def test_iter_values_happy_path():
+    stats = Stats()
+    rows = [
+        {"date": "2026-01-10", "bytes": "120"},
+        {"date": "2026-01-11", "bytes": "0"},
+        {"date": "2026-01-12", "bytes": "  "},
+        {"date": "2026-01-13", "bytes": "12  "},
+        {"date": "2026-01-13", "bytes": "  12  "},
+        {"date": "2026-01-13", "bytes": ""},
+        {"date": "2026-01-13", "bytes": "\t100\n"},
+    ]
+    values = list(iter_values(iter(rows), "bytes", stats))
+    assert values == [
+        ({"date": "2026-01-10", "bytes": "120"}, 120),
+        ({"date": "2026-01-11", "bytes": "0"}, 0),
+        ({"date": "2026-01-13", "bytes": "12  "}, 12),
+        ({"date": "2026-01-13", "bytes": "  12  "}, 12),
+        ({"date": "2026-01-13", "bytes": "\t100\n"}, 100),
+    ]
+    assert stats == Stats(aggregated=5, malformed=2)
+
+
+def test_iter_values_numeric():
+    stats = Stats()
+    rows = [
+        {"date": "2026-01-10", "bytes": "abc"},
+        {"date": "2026-01-11", "bytes": "٤٢"},
+        {"date": "2026-01-11", "bytes": "1_234"},
+        {"date": "2026-01-11", "bytes": "1,234"},
+        {"date": "2026-01-11", "bytes": "12.5"},
+        {"date": "2026-01-11", "bytes": "-5"},
+        {"date": "2026-01-11", "bytes": "125"},
+    ]
+    values = list(iter_values(iter(rows), "bytes", stats))
+    assert values == [
+        ({"date": "2026-01-11", "bytes": "٤٢"}, 42),
+        ({"date": "2026-01-11", "bytes": "1_234"}, 1234),
+        ({"date": "2026-01-11", "bytes": "-5"}, -5),
+        ({"date": "2026-01-11", "bytes": "125"}, 125),
+    ]
+    assert stats == Stats(aggregated=4, malformed=3)
+
+
+def test_iter_values_lazy_test():
+    def trap_body():
+        yield {"date": "2026-01-11", "bytes": "125"}
+        raise RuntimeError("eagerly consumed")
+
+    stats = Stats()
+    gen = iter_values(trap_body(), "bytes", stats)
+    value = next(gen)
+    assert value == ({"date": "2026-01-11", "bytes": "125"}, 125)
+    assert stats == Stats(aggregated=1)
+    with pytest.raises(RuntimeError, match="eagerly consumed"):
+        next(gen)
+
+
+def test_iter_values_pipeline_stats_invariant():
+    header = ["date", "bytes"]
+    body = iter(
+        [
+            [
+                "2026-01-10",
+                "198",
+            ],
+            [
+                "2026-01-10",
+                "100",
+            ],
+            [
+                "2026-01-10",
+                "10:00",
+                "198",
+                "48201",
+                "10.10.20.30",
+            ],
+            ["2026-01-10", "  "],
+            [],
+            [
+                "2026-01-11",
+                "198",
+            ],
+        ]
+    )
+    stats = Stats()
+    rows = iter_rows(body, header, stats)
+    matched_row = filter_rows(rows, "date", "2026-01-10", stats)
+    values = list(iter_values(matched_row, "bytes", stats))
+    assert values == [
+        (
+            {
+                "date": "2026-01-10",
+                "bytes": "198",
+            },
+            198,
+        ),
+        (
+            {
+                "date": "2026-01-10",
+                "bytes": "100",
+            },
+            100,
+        ),
+    ]
+    assert stats == Stats(rows_read=6, empty=1, aggregated=2, malformed=2, filtered=1)
     assert stats.rows_read == (
         stats.empty + stats.malformed + stats.filtered + stats.aggregated
     )
