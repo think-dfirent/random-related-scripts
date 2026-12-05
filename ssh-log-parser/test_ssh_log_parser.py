@@ -1,6 +1,7 @@
 from datetime import datetime, timedelta, timezone
 
 import pytest
+
 from ssh_log_parser import ParseResult, SshEvent, parse_line, summarize
 
 

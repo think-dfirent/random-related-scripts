@@ -1,4 +1,5 @@
 import pytest
+
 from top_n import Stats, filter_rows, iter_rows, read_header
 
 

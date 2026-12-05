@@ -1,6 +1,7 @@
 from datetime import UTC, datetime, timedelta
 
 import pytest
+
 from brute_force import Alert, detect
 from ssh_log_parser import AuthMethod, AuthResult, SshEvent
 

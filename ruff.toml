@@ -1,0 +1,4 @@
+src = ["ssh-log-parser", "brute-force-detector", "streaming-top-N"]
+
+[lint]
+extend-select = ["I"]

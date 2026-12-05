@@ -4,6 +4,7 @@ import subprocess
 from pathlib import Path
 
 import pytest
+
 from bfd_cli import main
 
 # Real sshd line shape that ssh_log_parser accepts.
