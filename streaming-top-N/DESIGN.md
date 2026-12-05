@@ -26,7 +26,7 @@ Out of scope: pandas, SQLite, multiprocessing, approximate algorithms (Space-Sav
 ## 3. Filter (`--where col=val`)
 
 - One optional equality filter, parsed with `split("=", 1)` so values may contain `=`.
-- Case-sensitive exact match on the stripped cell value.
+- Case-insensitive (casefold() on both sides), exact match of the stripped cell.
 - Bad syntax or unknown column → exit 2.
 - Non-matching rows → `stats.filtered` (not malformed). The summary shows `matched` and `filtered`, so a typo like `Deny` vs `deny` is obvious.
 
@@ -122,6 +122,9 @@ def top_by_value(items: Iterable[T], n: int, key: Callable[[T], int]) -> list[T]
 - 0-byte file, blank first line, duplicate header, header-only, missing requested column
 - ties exactly at position N (both modes)
 - `--max-keys`: exactly `max_keys` passes, `max_keys + 1` → exit 1, empty stdout
-- `--where` no match → `[]`, summary shows `filtered`; value containing `=`
+- `--where` filtering:
+  - Case-insensitive match via `casefold()` on both sides (`"Deny"` and `"DENY"` match `"deny"`).
+  - Cell value is stripped before comparison (`" deny "` matches `"deny"`), while the filter value is used as given (not stripped).
+  - Non-matching rows increment `stats.filtered`; if all rows are filtered out, exit `0` with empty `stdout` and the `filtered` count on `stderr`.
 - mixed file (short, extra, blank, empty target, non-numeric) → correct result, invariant holds
 - BOM header; invalid UTF-8 bytes → processed, not malformed
