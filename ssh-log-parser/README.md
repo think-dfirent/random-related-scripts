@@ -81,12 +81,12 @@ The summary reports **lines** and **events** as separate numbers on purpose. One
 ```python
 from ssh_log_parser import parse_line, summarize
 
-outcome = parse_line(line)          # ParseResult
-outcome.events                      # list[SshEvent], empty if skipped
-outcome.skip_reason                 # "malformed" | "non-sshd" | "unmatched_message" | None
+outcome = parse_line(line)  # ParseResult
+outcome.events  # list[SshEvent], empty if skipped
+outcome.skip_reason  # "malformed" | "non-sshd" | "unmatched_message" | None
 
 with open("auth.log", encoding="utf-8") as f:
-    summary = summarize(f)          # any Iterable[str]: a file or a list of strings
+    summary = summarize(f)  # any Iterable[str]: a file or a list of strings
 summary.events, summary.unaccounted
 ```
 

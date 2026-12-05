@@ -28,7 +28,7 @@ def read_header(records: Iterator[list[str]]) -> list[str]:
         raise ValueError("Empty column name in header")
     duplicates = [col for col, count in Counter(cleaned_header).items() if count > 1]
     if duplicates:
-        raise ValueError(f"Header has duplicate columns: {", ".join(duplicates)}")
+        raise ValueError(f"Header has duplicate columns: {', '.join(duplicates)}")
     return cleaned_header
 
 
