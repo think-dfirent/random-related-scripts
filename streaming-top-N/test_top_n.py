@@ -1,5 +1,5 @@
 import pytest
-from top_n import Stats, iter_rows, read_header
+from top_n import Stats, filter_rows, iter_rows, read_header
 
 
 @pytest.fixture
@@ -203,3 +203,97 @@ def test_iter_rows_keep_empty_cells():
     rows = list(iter_rows(records, header, stats))
     assert rows == [{"date": "", "srcip": "10.10.10.20"}]
     assert stats == Stats(rows_read=1)
+
+
+def test_filter_rows_match():
+    stats = Stats()
+    rows = iter(
+        [
+            {"date": "2026-01-10", "srcip": "101.22.32.198"},
+            {"date": "2026-01-11", "srcip": "101.22.32.198"},
+            {"date": "2026-01-11", "srcip": "101.22.32.101"},
+        ]
+    )
+    column = "date"
+    value = "2026-01-11"
+    matched_rows = list(filter_rows(rows, column, value, stats))
+    assert matched_rows == [
+        {"date": "2026-01-11", "srcip": "101.22.32.198"},
+        {"date": "2026-01-11", "srcip": "101.22.32.101"},
+    ]
+    assert stats == Stats(filtered=1)
+
+
+def test_filter_rows_non_match():
+    stats = Stats()
+    rows = iter(
+        [
+            {"date": "2026-01-10", "srcip": "101.22.32.198"},
+            {"date": "2026-01-11", "srcip": "101.22.32.198"},
+            {"date": "2026-01-11", "srcip": "101.22.32.101"},
+        ]
+    )
+    column = "date"
+    value = "2026-01-12"
+    matched_rows = list(filter_rows(rows, column, value, stats))
+    assert matched_rows == []
+    assert stats == Stats(filtered=3)
+
+
+@pytest.mark.parametrize(
+    "cell_value",
+    [
+        "2026-01-10 ",
+        " 2026-01-10",
+        "  2026-01-10  ",
+        "\t2026-01-10\n",
+    ],
+)
+def test_filter_rows_value_cell_is_stripped(cell_value):
+    stats = Stats()
+    row = {"date": cell_value, "srcip": "101.22.32.198"}
+
+    matched_rows = list(filter_rows(iter([row]), "date", "2026-01-10", stats))
+
+    assert matched_rows == [row]
+    assert stats == Stats(filtered=0)
+
+
+@pytest.mark.parametrize(
+    ("cell_value", "filter_value"),
+    [
+        ("Deny", "deny"),
+        ("deny", "DENY"),
+        ("dENy", "DeNy"),
+        ("straße", "STRASSE"),
+    ],
+)
+def test_filter_rows_case_insensitive(cell_value, filter_value):
+    stats = Stats()
+    row = {"action": cell_value, "srcip": "101.22.32.198"}
+    matched_rows = list(filter_rows(iter([row]), "action", filter_value, stats))
+
+    assert matched_rows == [row]
+    assert stats == Stats(filtered=0)
+
+
+def test_filter_rows_lazy_pull():
+    def trap_body():
+        yield {"date": "2026-01-10", "srcip": "101.22.32.198"}
+        raise RuntimeError("eagerly consumed")
+
+    stats = Stats()
+    gen = filter_rows(trap_body(), "date", "2026-01-10", stats)
+    matched_row = next(gen)
+    assert matched_row == {"date": "2026-01-10", "srcip": "101.22.32.198"}
+    assert stats == Stats(filtered=0)
+    with pytest.raises(RuntimeError, match="eagerly consumed"):
+        next(gen)
+
+
+def test_filter_rows_value_used_as_given():
+    stats = Stats()
+    rows = [{"action": "deny"}, {"action": " deny "}]
+    matched_rows = list(filter_rows(iter(rows), "action", "deny ", stats))
+    assert len(matched_rows) == 0
+    assert stats == Stats(filtered=2)
