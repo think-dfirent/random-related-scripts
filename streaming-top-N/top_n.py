@@ -49,7 +49,13 @@ def iter_rows(
 def filter_rows(
     rows: Iterable[Row], column: str, value: str, stats: Stats
 ) -> Iterator[Row]:
-    raise NotImplementedError
+    target = value.casefold()
+    for row in rows:
+        cleaned_value = row[column].strip().casefold()
+        if cleaned_value == target:
+            yield row
+        else:
+            stats.filtered += 1
 
 
 def iter_keys(rows: Iterable[Row], field: str, stats: Stats) -> Iterator[str]:
