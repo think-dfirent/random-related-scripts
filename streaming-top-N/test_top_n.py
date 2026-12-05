@@ -297,3 +297,19 @@ def test_filter_rows_value_used_as_given():
     matched_rows = list(filter_rows(iter(rows), "action", "deny ", stats))
     assert len(matched_rows) == 0
     assert stats == Stats(filtered=2)
+
+
+@pytest.mark.parametrize(
+    ("cell_value", "filter_value"),
+    [
+        ("undeny", "deny"),
+        ("deny-all", "deny"),
+        ("10.10.10.10", "10.10.10.1"),
+    ],
+)
+def test_filter_rows_substring_non_match(cell_value, filter_value):
+    stats = Stats()
+    row = {"key": cell_value}
+    matched_rows = list(filter_rows(iter([row]), "key", filter_value, stats))
+    assert matched_rows == []
+    assert stats == Stats(filtered=1)
