@@ -51,8 +51,8 @@ def filter_rows(
 ) -> Iterator[Row]:
     target = value.casefold()
     for row in rows:
-        cleaned_value = row[column].strip().casefold()
-        if cleaned_value == target:
+        cell = row[column].strip().casefold()
+        if cell == target:
             yield row
         else:
             stats.filtered += 1
