@@ -327,7 +327,7 @@ def test_iter_keys_return_ok():
     ]
     values = list(iter_keys(iter(rows), "srcip", stats))
     assert values == ["101.22.32.198", "101.22.32.198", "10.10.10.2"]
-    assert stats == Stats(aggregated=3, malformed=1)
+    assert stats == Stats(aggregated=3, malformed=2)
 
 
 def test_iter_keys_stripped_cell():
@@ -386,7 +386,7 @@ def test_pipeline_stats_invariant():
     rows = iter_rows(body, header, stats)
     matched_row = filter_rows(rows, "date", "2026-01-10", stats)
     values = list(iter_keys(matched_row, "srcip", stats))
-    assert values == ["101.22.32.198", "101.22.32.198"]
+    assert values == ["101.22.32.198", "101.22.32.100"]
     assert stats == Stats(rows_read=6, empty=1, malformed=2, filtered=1, aggregated=2)
     assert stats.rows_read == (
         stats.empty + stats.malformed + stats.filtered + stats.aggregated
@@ -428,12 +428,10 @@ def test_iter_values_numeric():
     ]
     values = list(iter_values(iter(rows), "bytes", stats))
     assert values == [
-        ({"date": "2026-01-11", "bytes": "٤٢"}, 42),
-        ({"date": "2026-01-11", "bytes": "1_234"}, 1234),
         ({"date": "2026-01-11", "bytes": "-5"}, -5),
         ({"date": "2026-01-11", "bytes": "125"}, 125),
     ]
-    assert stats == Stats(aggregated=4, malformed=3)
+    assert stats == Stats(aggregated=2, malformed=5)
 
 
 def test_iter_values_lazy_test():

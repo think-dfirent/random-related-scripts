@@ -57,7 +57,7 @@ Rejected: "ignore new keys after the cap". An attacker floods 1M IPs early, a re
 
 - Key and value cells are stripped, so `" 1.2.3.4"` and `"1.2.3.4"` are one key.
 - Order: structure check → filter → key/value validation. A row filtered out is never also counted as malformed.
-- Values are parsed with int(); fractional values are malformed (v1 targets integer counters; float would admit NaN/inf, which break heap ordering)."
+- Values are parsed with `int()`; fractional values are malformed (v1 targets integer counters; `float` would admit NaN/inf, which break heap ordering).
 - **Invariant (tested):** `rows_read == empty + malformed + filtered + aggregated`. Nothing disappears without a counter.
 
 ## 6. Interface and pipeline
