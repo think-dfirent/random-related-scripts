@@ -78,7 +78,6 @@ def iter_values(
         cell = row[field].strip()
         if not _INT_RE.fullmatch(cell):
             stats.malformed += 1
-            continue
         else:
             stats.aggregated += 1
             yield (row, int(cell))

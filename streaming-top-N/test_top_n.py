@@ -1,6 +1,16 @@
 import pytest
-
-from top_n import Stats, filter_rows, iter_keys, iter_rows, iter_values, read_header
+import itertools
+from top_n import (
+    Stats,
+    filter_rows,
+    iter_keys,
+    iter_rows,
+    iter_values,
+    read_header,
+    top_by_count,
+    top_by_value,
+    TooManyKeysError,
+)
 
 
 @pytest.fixture
@@ -499,3 +509,176 @@ def test_iter_values_pipeline_stats_invariant():
     assert stats.rows_read == (
         stats.empty + stats.malformed + stats.filtered + stats.aggregated
     )
+
+
+def test_top_by_count_happy_path():
+    keys = iter(
+        [
+            "10.10.10.3",
+            "10.10.10.1",
+            "10.10.10.1",
+            "10.10.10.2",
+            "10.10.10.1",
+            "10.10.10.2",
+            "10.10.10.2",
+            "10.10.10.1",
+            "10.10.10.3",
+            "10.10.10.4",
+        ]
+    )
+    result = top_by_count(keys, 3)
+    assert result == [
+        ("10.10.10.1", 4),
+        ("10.10.10.2", 3),
+        ("10.10.10.3", 2),
+    ]
+
+
+def test_top_by_count_empty_input():
+    keys = iter([])
+    assert top_by_count(keys, 5) == []
+
+
+def test_top_by_count_tie_breaking():
+    keys = iter(
+        [
+            "9.0.0.1",
+            "192.168.1.1",
+            "10.10.10.1",
+            "192.168.1.1",
+            "9.0.0.1",
+            "10.0.0.1",
+        ]
+    )
+    assert top_by_count(keys, 2) == [[("10.0.0.1", 2), ("192.168.1.1", 2)]]
+
+
+@pytest.mark.parametrize(
+    (
+        "test_n",
+        "expected_result",
+    ),
+    [
+        (0, []),
+        (
+            1,
+            [
+                ("10.10.10.1", 3),
+            ],
+        ),
+        (
+            4,
+            [
+                ("10.10.10.1", 3),
+                ("10.10.10.2", 3),
+                ("10.10.10.3", 1),
+            ],
+        ),
+    ],
+)
+def test_top_by_count_n(test_n, expected_result):
+    keys = iter(
+        [
+            "10.10.10.2",
+            "10.10.10.1",
+            "10.10.10.1",
+            "10.10.10.3",
+            "10.10.10.2",
+            "10.10.10.1",
+            "10.10.10.2",
+        ]
+    )
+    assert top_by_count(keys, test_n) == expected_result
+
+
+@pytest.mark.parametrize(("n", "max_keys"), [(-1, 10), (-10, 10), (5, 0), (5, -1)])
+def test_top_by_count_invalid_args(n: int, max_keys: int) -> None:
+    def trap():
+        raise RuntimeError("should not consume")
+        yield "never"
+
+    with pytest.raises(ValueError):
+        top_by_count(trap(), n, max_keys)
+
+
+def test_top_by_count_n_zero_short_circuits():
+    def trap():
+        raise RuntimeError("should not consume")
+        yield "never"
+
+    assert top_by_count(trap(), 0) == []
+
+
+@pytest.mark.parametrize(
+    ("n", "max_keys", "expected_result"),
+    [
+        pytest.param(
+            3,
+            3,
+            [
+                ("10.10.10.1", 3),
+                ("10.10.10.2", 3),
+                ("10.10.10.3", 1),
+            ],
+            id="n=max_keys = distinct key -> return top n result",
+        ),
+        pytest.param(
+            4,
+            3,
+            [
+                ("10.10.10.1", 3),
+                ("10.10.10.2", 3),
+                ("10.10.10.3", 1),
+            ],
+            id="n> max_keys= distinct keys-> return top max_keys results",
+        ),
+    ],
+)
+def test_top_by_count_accepted_max_keys(n, max_keys, expected_result):
+    keys = iter(
+        [
+            "10.10.10.2",
+            "10.10.10.1",
+            "10.10.10.1",
+            "10.10.10.3",
+            "10.10.10.2",
+            "10.10.10.1",
+            "10.10.10.2",
+        ]
+    )
+    assert top_by_count(keys, n, max_keys) == expected_result
+
+
+def test_top_by_count_n_zero_drains_stream():
+    keys = iter(["10.10.10.1", "10.10.10.2"])
+    assert top_by_count(keys, 0) == []
+    assert next(keys, None) is None
+
+
+def test_top_by_count_invalid_max_keys():
+    """Distinct keys > max_keys"""
+    keys = iter(
+        [
+            "10.10.10.2",
+            "10.10.10.1",
+            "10.10.10.1",
+            "10.10.10.3",
+            "10.10.10.2",
+            "10.10.10.1",
+            "10.10.10.2",
+        ]
+    )
+    with pytest.raises(TooManyKeysError):
+        top_by_count(keys, 3, 2)
+
+
+def test_top_by_count_infinite_generator_fail():
+    """Fast fail on infinite generator"""
+    keys = (f"10.10.0.{i}" for i in itertools.count())
+    with pytest.raises(TooManyKeysError):
+        top_by_count(keys, 4, max_keys=5)
+
+
+def test_top_by_count_accept_one_shot_generator():
+    keys = (k for k in ["10.10.10.2", "10.10.10.1", "10.10.10.1"])
+    assert top_by_count(keys, n=2, max_keys=5) == [("10.10.10.1", 2), ("10.10.10.2", 1)]
