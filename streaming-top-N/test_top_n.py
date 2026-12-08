@@ -542,15 +542,20 @@ def test_top_by_count_empty_input():
 def test_top_by_count_tie_breaking():
     keys = iter(
         [
-            "9.0.0.1",
             "192.168.1.1",
+            "9.0.0.1",
             "10.10.10.1",
             "192.168.1.1",
             "9.0.0.1",
             "10.0.0.1",
         ]
     )
-    assert top_by_count(keys, 2) == [[("10.0.0.1", 2), ("192.168.1.1", 2)]]
+    assert top_by_count(keys, 2) == [
+        [
+            ("9.0.0.1", 2),
+            ("10.0.0.1", 2),
+        ]
+    ]
 
 
 @pytest.mark.parametrize(
@@ -597,7 +602,7 @@ def test_top_by_count_invalid_args(n: int, max_keys: int) -> None:
         raise RuntimeError("should not consume")
         yield "never"
 
-    with pytest.raises(ValueError):
+    with pytest.raises(ValueError, match="invalid"):
         top_by_count(trap(), n, max_keys)
 
 
