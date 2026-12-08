@@ -119,7 +119,7 @@ def top_by_value(items: Iterable[T], n: int, key: Callable[[T], int]) -> list[T]
 
 **Edge cases**
 
-- `n = 0`, `n < 0`, `n` > distinct keys / rows
+- `n = 0` returns [] immediately instead of iterating through the file; `n < 0` raises ValueError, `n` > distinct keys / rows returns top `distinct keys` values.
 - 0-byte file, blank first line, duplicate header, header-only, missing requested column
 - ties exactly at position N (both modes)
 - `--max-keys`: exactly `max_keys` passes, `max_keys + 1` → exit 1, empty stdout

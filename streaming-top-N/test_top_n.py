@@ -601,14 +601,6 @@ def test_top_by_count_invalid_args(n: int, max_keys: int) -> None:
         top_by_count(trap(), n, max_keys)
 
 
-def test_top_by_count_n_zero_short_circuits():
-    def trap():
-        raise RuntimeError("should not consume")
-        yield "never"
-
-    assert top_by_count(trap(), 0) == []
-
-
 @pytest.mark.parametrize(
     ("n", "max_keys", "expected_result"),
     [
@@ -653,6 +645,14 @@ def test_top_by_count_n_zero_drains_stream():
     keys = iter(["10.10.10.1", "10.10.10.2"])
     assert top_by_count(keys, 0) == []
     assert next(keys, None) is None
+
+
+def test_top_by_count_n_zero_short_circuits():
+    def trap():
+        raise RuntimeError("should not consume")
+        yield "never"
+
+    assert top_by_count(trap(), 0) == []
 
 
 def test_top_by_count_invalid_max_keys():
