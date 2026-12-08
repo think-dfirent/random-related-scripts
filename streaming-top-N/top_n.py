@@ -5,7 +5,7 @@ from dataclasses import dataclass
 
 Row = dict[str, str]
 
-_INT_RE = re.compile(r"[+-]?[0-9]+")
+_INT_RE = re.compile(r"[+]?[0-9]+")
 
 
 @dataclass
@@ -17,7 +17,8 @@ class Stats:
     aggregated: int = 0
 
 
-class TooManyKeysError(Exception): ...
+class TooManyKeysError(Exception):
+    """Raised when the number of distinct keys exceeds max_keys."""
 
 
 def read_header(records: Iterator[list[str]]) -> list[str]:
