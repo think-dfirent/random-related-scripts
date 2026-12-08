@@ -1,15 +1,16 @@
-import pytest
 import itertools
+
+import pytest
+
 from top_n import (
     Stats,
+    TooManyKeysError,
     filter_rows,
     iter_keys,
     iter_rows,
     iter_values,
     read_header,
     top_by_count,
-    top_by_value,
-    TooManyKeysError,
 )
 
 
