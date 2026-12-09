@@ -1,7 +1,8 @@
 import itertools
+import tracemalloc
 
 import pytest
-import tracemalloc
+
 from top_n import (
     Stats,
     TooManyKeysError,
