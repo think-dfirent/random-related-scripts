@@ -596,13 +596,22 @@ def test_top_by_count_n(test_n, expected_result):
     assert top_by_count(keys, test_n) == expected_result
 
 
-@pytest.mark.parametrize(("n", "max_keys"), [(-1, 10), (-10, 10), (5, 0), (5, -1)])
-def test_top_by_count_invalid_args(n: int, max_keys: int) -> None:
+@pytest.mark.parametrize(
+    ("n", "max_keys", "expected_msg"),
+    [
+        (-1, 10, "n must be >= 0"),
+        (-10, 10, "n must be >= 0"),
+        (5, 0, "max_keys must be > 0"),
+        (5, -1, "max_keys must be > 0"),
+        (0, 0, "max_keys must be > 0"),
+    ],
+)
+def test_top_by_count_invalid_args(n: int, max_keys: int, expected_msg: str) -> None:
     def trap():
         raise RuntimeError("should not consume")
         yield "never"
 
-    with pytest.raises(ValueError, match="Invalid arguments"):
+    with pytest.raises(ValueError, match=expected_msg):
         top_by_count(trap(), n, max_keys)
 
 
