@@ -93,7 +93,7 @@ def iter_rows(
 def filter_rows(
     rows: Iterable[Row], column: str, value: str, stats: Stats
 ) -> Iterator[Row]:
-    target = value.casefold()
+    target = value.strip().casefold()
     for row in rows:
         cell = row[column].strip().casefold()
         if cell == target:

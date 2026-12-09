@@ -335,8 +335,8 @@ def test_filter_rows_value_used_as_given():
     stats = Stats()
     rows = [{"action": "deny"}, {"action": " deny "}]
     matched_rows = list(filter_rows(iter(rows), "action", "deny ", stats))
-    assert len(matched_rows) == 0
-    assert stats == Stats(filtered=2)
+    assert len(matched_rows) == 2
+    assert stats == Stats(filtered=0)
 
 
 @pytest.mark.parametrize(
