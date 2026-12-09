@@ -1,6 +1,6 @@
+import argparse
 import heapq
 import re
-import argparse
 from collections import Counter
 from collections.abc import Callable, Iterable, Iterator
 from dataclasses import dataclass
