@@ -1,0 +1,24 @@
+﻿timestamp,src_ip,dst_ip,dst_port,action,bytes,note
+2026-12-09T10:00:01Z,192.168.1.50,172.16.0.10,443,deny,1200,ssh brute force
+2026-12-09T10:00:02Z, 192.168.1.50 ,172.16.0.10,443, DENY ,500000,first-seen tie winner
+2026-12-09T10:00:03Z,192.168.1.50,172.16.0.11,22,Deny,950,
+2026-12-09T10:00:04Z,192.168.1.50,172.16.0.12,80,deny,1000,4-digit vs 3-digit check
+2026-12-09T10:00:05Z,192.168.1.50,172.16.0.12,80,deny,250,"quoted, note
+with newline"
+
+2026-12-09T10:01:01Z,9.0.0.1,172.16.0.20,53,deny,300,dns probe
+2026-12-09T10:01:02Z,9.0.0.1,172.16.0.20,53,DENY,500000,second-seen tie loser
+2026-12-09T10:01:03Z,9.0.0.1,172.16.0.20,53,deny,12.5,float bytes malformed in value mode
+2026-12-09T10:02:01Z,10.0.0.2,172.16.0.30,445,deny,1048576,largest transfer
+2026-12-09T10:02:02Z,10.0.0.2,172.16.0.30,445,deny,1_000,underscore malformed in value mode
+2026-12-09T10:02:03Z,10.0.0.2,172.16.0.30,445,deny,0,zero bytes valid
+2026-12-09T10:03:01Z,10.0.0.15,172.16.0.40,8080,deny,750000,bad�utf8 byte valid
+2026-12-09T10:03:02Z,10.0.0.15,172.16.0.40,8080,deny,N/A,non-numeric bytes
+2026-12-09T10:03:03Z,10.0.0.15,172.16.0.40,8080,deny,-50,negative int valid
+2026-12-09T10:04:01Z,10.10.10.1,172.16.0.50,443,allow,9999999,huge allowed transfer
+2026-12-09T10:04:02Z,10.10.10.2,172.16.0.50,443,ALLOW,4200,normal web traffic
+
+2026-12-09T10:05:01Z,10.0.0.99,short_row
+2026-12-09T10:05:02Z,10.0.0.99,172.16.0.1,80,deny,100,extra,column
+2026-12-09T10:06:01Z,   ,172.16.0.60,443,deny,200,blank src_ip
+2026-12-09T10:06:02Z,10.0.0.88,172.16.0.60,443,deny,   ,blank bytes
