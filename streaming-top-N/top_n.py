@@ -1,3 +1,4 @@
+import heapq
 import re
 from collections import Counter
 from collections.abc import Callable, Iterable, Iterator
@@ -87,7 +88,18 @@ def iter_values(
 def top_by_count(
     keys: Iterable[str], n: int, max_keys: int = 1_000_000
 ) -> list[tuple[str, int]]:
-    raise NotImplementedError
+    if n < 0 or max_keys <= 0:
+        raise ValueError("Invalid arguments (n must be >=0 and max_keys must be > 0)")
+    if n == 0:
+        return []
+    counts: Counter[str] = Counter()
+    for key in keys:
+        if key not in counts and len(counts) >= max_keys:
+            raise TooManyKeysError(f"Exceeded max_keys limit of {max_keys}")
+        counts[key] += 1
+
+    top_n = heapq.nsmallest(n, counts.items(), key=lambda item: (-item[1], item[0]))
+    return top_n
 
 
 def top_by_value[T](items: Iterable[T], n: int, key: Callable[[T], int]) -> list[T]:
