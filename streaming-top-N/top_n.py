@@ -116,4 +116,8 @@ def top_by_count(
 
 
 def top_by_value[T](items: Iterable[T], n: int, key: Callable[[T], int]) -> list[T]:
-    raise NotImplementedError
+    if n < 0:
+        raise ValueError(f"Invalid argument: n must be >= 0, got {n}")
+    if n == 0:
+        return []
+    return heapq.nlargest(n, items, key=key)
