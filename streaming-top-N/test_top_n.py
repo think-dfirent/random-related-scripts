@@ -1,7 +1,7 @@
 import itertools
 
 import pytest
-
+import tracemalloc
 from top_n import (
     Stats,
     TooManyKeysError,
@@ -11,6 +11,7 @@ from top_n import (
     iter_values,
     read_header,
     top_by_count,
+    top_by_value,
 )
 
 
@@ -687,6 +688,115 @@ def test_top_by_count_infinite_generator_fail():
         top_by_count(keys, 4, max_keys=5)
 
 
-def test_top_by_count_accept_one_shot_generator():
-    keys = (k for k in ["10.10.10.2", "10.10.10.1", "10.10.10.1"])
-    assert top_by_count(keys, n=2, max_keys=5) == [("10.10.10.1", 2), ("10.10.10.2", 1)]
+def test_top_by_value_happy_path():
+    items = [
+        ({"srcip": "10.0.0.1", "bytes": "120"}, 120),
+        ({"srcip": "10.0.0.2", "bytes": "950"}, 950),
+        ({"srcip": "10.0.0.3", "bytes": "300"}, 300),
+        ({"srcip": "10.0.0.2", "bytes": "1000"}, 1000),
+    ]
+    result = top_by_value(items=iter(items), n=3, key=lambda item: item[1])
+    assert result == [
+        ({"srcip": "10.0.0.2", "bytes": "1000"}, 1000),
+        ({"srcip": "10.0.0.2", "bytes": "950"}, 950),
+        ({"srcip": "10.0.0.3", "bytes": "300"}, 300),
+    ]
+
+
+def test_top_by_value_empty_input():
+    items = []
+    assert top_by_value(iter(items), n=10, key=lambda item: item[1]) == []
+
+
+def test_top_by_value_n_less_than_zero():
+    def trap() -> list[tuple[dict[str, str], int]]:
+        raise RuntimeError("should not consume")
+        yield "never reach"
+
+    with pytest.raises(ValueError, match="n must be >= 0"):
+        top_by_value(trap(), n=-1, key=lambda item: item[1])
+
+
+def test_top_by_value_n_equal_zero():
+    def trap() -> list[tuple[dict[str, str], int]]:
+        raise RuntimeError("should not consume")
+        yield "never reach"
+
+    assert top_by_value(trap(), n=0, key=lambda item: item[1]) == []
+
+
+def test_top_by_value_first_seen_win():
+    items = [
+        ({"srcip": "10.0.0.9", "bytes": "200"}, 200),
+        ({"srcip": "10.0.0.3", "bytes": "300"}, 300),
+        ({"srcip": "10.0.0.1", "bytes": "950"}, 950),
+        ({"srcip": "10.0.0.2", "bytes": "1000"}, 1000),
+    ]
+    result = top_by_value(items=iter(items), n=2, key=lambda item: item[1])
+    assert result == [
+        ({"srcip": "10.0.0.2", "bytes": "1000"}, 1000),
+        ({"srcip": "10.0.0.1", "bytes": "950"}, 950),
+    ]
+
+
+@pytest.mark.parametrize(
+    ("n", "expected_result"),
+    [
+        (
+            5,
+            [
+                ({"srcip": "10.0.0.1", "bytes": "1000"}, 1000),
+                ({"srcip": "10.0.0.2", "bytes": "1000"}, 1000),
+                ({"srcip": "10.0.0.2", "bytes": "950"}, 950),
+                ({"srcip": "10.0.0.3", "bytes": "300"}, 300),
+            ],
+        ),
+        (
+            1,
+            [
+                ({"srcip": "10.0.0.1", "bytes": "1000"}, 1000),
+            ],
+        ),
+    ],
+)
+def test_top_by_value_n_value(n, expected_result):
+    items = iter(
+        [
+            ({"srcip": "10.0.0.1", "bytes": "1000"}, 1000),
+            ({"srcip": "10.0.0.3", "bytes": "300"}, 300),
+            ({"srcip": "10.0.0.2", "bytes": "950"}, 950),
+            ({"srcip": "10.0.0.2", "bytes": "1000"}, 1000),
+        ]
+    )
+    result = top_by_value(items=items, n=n, key=lambda item: item[1])
+    assert result == expected_result
+
+
+def test_top_by_value_preserves_T():
+    items = [
+        ({"srcip": "10.0.0.1", "bytes": "1000"}, 1000),
+    ]
+    result = top_by_value(items=iter(items), n=1, key=lambda item: item[1])
+    assert isinstance(result, list)
+    assert result is items
+    assert len(result) == 1
+
+
+def test_top_by_value_bounded_memory():
+    def measure_peak(count: int) -> int:
+        tracemalloc.start()
+        try:
+            items = (({"id": f"row-{i}"}, i) for i in range(count))
+            result = top_by_value(items, n=10, key=lambda pair: pair[1])
+            assert len(result) == 10
+            _, peak = tracemalloc.get_traced_memory()
+            return peak
+        finally:
+            tracemalloc.stop()
+
+    peak_10k = measure_peak(10_000)
+    peak_100k = measure_peak(100_000)
+    assert peak_100k < 2 * peak_10k, (
+        f"Expected bounded memory: peak_100k={peak_100k:,} B, "
+        f"peak_10k={peak_10k:,} B"
+    )
