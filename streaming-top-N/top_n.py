@@ -71,7 +71,15 @@ def read_header(records: Iterator[list[str]]) -> list[str]:
 def iter_rows(
     records: Iterator[list[str]], header: list[str], stats: Stats
 ) -> Iterator[Row]:
-    for row in records:
+    while True:
+        try:
+            row = next(records)
+        except StopIteration:
+            break
+        except csv.Error:
+            stats.rows_read += 1
+            stats.malformed += 1
+            continue
         stats.rows_read += 1
         if not row:
             stats.empty += 1
