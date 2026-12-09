@@ -1,5 +1,6 @@
 import itertools
 import tracemalloc
+from pathlib import Path
 
 import pytest
 
@@ -10,6 +11,7 @@ from top_n import (
     iter_keys,
     iter_rows,
     iter_values,
+    main,
     read_header,
     top_by_count,
     top_by_value,
@@ -798,6 +800,147 @@ def test_top_by_value_bounded_memory():
     peak_10k = measure_peak(10_000)
     peak_100k = measure_peak(100_000)
     assert peak_100k < 2 * peak_10k, (
-        f"Expected bounded memory: peak_100k={peak_100k:,} B, "
-        f"peak_10k={peak_10k:,} B"
+        f"Expected bounded memory: peak_100k={peak_100k:,} B, peak_10k={peak_10k:,} B"
     )
+
+
+def _parse_stats(stderr: str) -> dict[str, int]:
+    return {
+        k: int(v) for k, v in (token.split("=") for token in stderr.strip().split())
+    }
+
+
+def test_main_count_mode_mixed_file_and_stats_invariant(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    csv_file = tmp_path / "firewall.csv"
+    csv_file.write_text(
+        "src_ip,action\n"
+        "10.0.0.2,deny\n"
+        "\n"  # empty
+        "10.0.0.1,DENY\n"
+        "10.0.0.9,allow\n"  # filtered
+        "bad_short_row\n"  # malformed (wrong column count)
+        "   ,deny\n"  # malformed (empty key)
+        "10.0.0.1, deny \n"
+        "10.0.0.3,deny\n",
+        encoding="utf-8",
+    )
+
+    code = main(
+        [str(csv_file), "--field", "src_ip", "--where", "action=deny", "--top", "2"]
+    )
+    captured = capsys.readouterr()
+
+    assert code == 0
+    assert captured.out == "10.0.0.1,2\n10.0.0.2,1\n"
+
+    stats = _parse_stats(captured.err)
+    assert stats == {
+        "rows_read": 8,
+        "aggregated": 4,
+        "filtered": 1,
+        "empty": 1,
+        "malformed": 2,
+    }
+    assert (
+        stats["rows_read"]
+        == stats["empty"] + stats["malformed"] + stats["filtered"] + stats["aggregated"]
+    )
+
+
+def test_main_value_mode_bom_and_bad_utf8(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    csv_file = tmp_path / "export.csv"
+    # UTF-8 BOM before first header column + invalid UTF-8 byte (0xff) in a cell
+    csv_file.write_bytes(
+        b"\xef\xbb\xbfsrc_ip,bytes,note\n"
+        b"10.0.0.1,500,ok\n"
+        b"10.0.0.2,1200,bad\xffbyte\n"
+        b"10.0.0.3,not_a_number,skip\n"
+    )
+
+    code = main([str(csv_file), "--value", "bytes", "--top", "2"])
+    captured = capsys.readouterr()
+
+    assert code == 0
+    assert captured.out == (
+        "src_ip,bytes,note\n10.0.0.2,1200,bad\\xffbyte\n10.0.0.1,500,ok\n"
+    )
+    stats = _parse_stats(captured.err)
+    assert stats["aggregated"] == 2
+    assert stats["malformed"] == 1
+
+
+@pytest.mark.parametrize(
+    "mode_args",
+    [
+        pytest.param(["--field", "src_ip"], id="count-mode"),
+        pytest.param(["--value", "bytes"], id="value-mode"),
+    ],
+)
+def test_main_zero_matches_exits_zero_with_empty_stdout(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str], mode_args: list[str]
+) -> None:
+    csv_file = tmp_path / "all_filtered.csv"
+    csv_file.write_text("src_ip,bytes,action\n10.0.0.1,100,allow\n", encoding="utf-8")
+
+    code = main([str(csv_file), *mode_args, "--where", "action=deny"])
+    captured = capsys.readouterr()
+
+    assert code == 0
+    assert captured.out == ""
+    stats = _parse_stats(captured.err)
+    assert stats["filtered"] == 1
+    assert stats["aggregated"] == 0
+
+
+def test_main_max_keys_exceeded_exits_one(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    csv_file = tmp_path / "flood.csv"
+    csv_file.write_text(
+        "src_ip\n10.0.0.1\n10.0.0.2\n10.0.0.3\n",
+        encoding="utf-8",
+    )
+
+    code = main([str(csv_file), "--field", "src_ip", "--max-keys", "2"])
+    captured = capsys.readouterr()
+
+    assert code == 1
+    assert captured.out == ""
+    assert "--where" in captured.err or "--max-keys" in captured.err
+
+
+@pytest.mark.parametrize(
+    ("content", "extra_args"),
+    [
+        pytest.param(None, ["--field", "src_ip"], id="missing-file"),
+        pytest.param("", ["--field", "src_ip"], id="empty-file"),
+        pytest.param(
+            "src_ip,bytes\n10.0.0.1,10\n", ["--field", "missing"], id="missing-column"
+        ),
+        pytest.param(
+            "src_ip,action\n10.0.0.1,deny\n",
+            ["--field", "src_ip", "--where", "bad_syntax"],
+            id="bad-where",
+        ),
+    ],
+)
+def test_main_exit_two_on_input_errors(
+    tmp_path: Path,
+    capsys: pytest.CaptureFixture[str],
+    content: str | None,
+    extra_args: list[str],
+) -> None:
+    csv_file = tmp_path / "input.csv"
+    if content is not None:
+        csv_file.write_text(content, encoding="utf-8")
+
+    code = main([str(csv_file), *extra_args])
+    captured = capsys.readouterr()
+
+    assert code == 2
+    assert captured.out == ""
+    assert captured.err.strip() != ""
