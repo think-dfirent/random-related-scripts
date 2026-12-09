@@ -709,7 +709,7 @@ def test_top_by_value_empty_input():
 
 
 def test_top_by_value_n_less_than_zero():
-    def trap() -> list[tuple[dict[str, str], int]]:
+    def trap():
         raise RuntimeError("should not consume")
         yield "never reach"
 
@@ -718,7 +718,7 @@ def test_top_by_value_n_less_than_zero():
 
 
 def test_top_by_value_n_equal_zero():
-    def trap() -> list[tuple[dict[str, str], int]]:
+    def trap():
         raise RuntimeError("should not consume")
         yield "never reach"
 
@@ -729,13 +729,14 @@ def test_top_by_value_first_seen_win():
     items = [
         ({"srcip": "10.0.0.9", "bytes": "200"}, 200),
         ({"srcip": "10.0.0.3", "bytes": "300"}, 300),
-        ({"srcip": "10.0.0.1", "bytes": "950"}, 950),
         ({"srcip": "10.0.0.2", "bytes": "1000"}, 1000),
+        ({"srcip": "10.0.0.4", "bytes": "950"}, 950),
+        ({"srcip": "10.0.0.1", "bytes": "1000"}, 1000),
     ]
     result = top_by_value(items=iter(items), n=2, key=lambda item: item[1])
     assert result == [
         ({"srcip": "10.0.0.2", "bytes": "1000"}, 1000),
-        ({"srcip": "10.0.0.1", "bytes": "950"}, 950),
+        ({"srcip": "10.0.0.1", "bytes": "1000"}, 1000),
     ]
 
 
@@ -777,8 +778,7 @@ def test_top_by_value_preserves_T():
         ({"srcip": "10.0.0.1", "bytes": "1000"}, 1000),
     ]
     result = top_by_value(items=iter(items), n=1, key=lambda item: item[1])
-    assert isinstance(result, list)
-    assert result is items
+    assert result[0] is items[0]
     assert len(result) == 1
 
 
