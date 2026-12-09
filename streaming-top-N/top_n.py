@@ -1,5 +1,6 @@
 import heapq
 import re
+import argparse
 from collections import Counter
 from collections.abc import Callable, Iterable, Iterator
 from dataclasses import dataclass
@@ -7,6 +8,16 @@ from dataclasses import dataclass
 Row = dict[str, str]
 
 _INT_RE = re.compile(r"[+]?[0-9]+")
+
+
+def positive_int(value: str) -> int:
+    try:
+        parsed = int(value)
+    except ValueError as exc:
+        raise argparse.ArgumentTypeError(f"Invalid int value: {value!r}") from exc
+    if parsed < 1:
+        raise argparse.ArgumentTypeError(f"must be >= 1, got {parsed}")
+    return parsed
 
 
 @dataclass
@@ -88,8 +99,10 @@ def iter_values(
 def top_by_count(
     keys: Iterable[str], n: int, max_keys: int = 1_000_000
 ) -> list[tuple[str, int]]:
-    if n < 0 or max_keys <= 0:
-        raise ValueError("Invalid arguments (n must be >=0 and max_keys must be > 0)")
+    if n < 0:
+        raise ValueError(f"Invalid arguments: n must be >= 0. Got {n}")
+    if max_keys <= 0:
+        raise ValueError(f"Invalid argument: max_keys must be > 0. Got {max_keys} ")
     if n == 0:
         return []
     counts: Counter[str] = Counter()
