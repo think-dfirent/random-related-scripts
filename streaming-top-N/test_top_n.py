@@ -326,7 +326,7 @@ def test_filter_rows_lazy_pull():
         next(gen)
 
 
-def test_filter_rows_value_used_as_given():
+def test_filter_rows_stripped_value():
     stats = Stats()
     rows = [{"action": "deny"}, {"action": " deny "}]
     matched_rows = list(filter_rows(iter(rows), "action", "deny ", stats))
@@ -932,21 +932,6 @@ def test_main_max_keys_exceeded_exits_one(
     assert "--where" in captured.err or "--max-keys" in captured.err
 
 
-@pytest.mark.parametrize(
-    ("content", "extra_args"),
-    [
-        pytest.param(None, ["--field", "src_ip"], id="missing-file"),
-        pytest.param("", ["--field", "src_ip"], id="empty-file"),
-        pytest.param(
-            "src_ip,bytes\n10.0.0.1,10\n", ["--field", "missing"], id="missing-column"
-        ),
-        pytest.param(
-            "src_ip,action\n10.0.0.1,deny\n",
-            ["--field", "src_ip", "--where", "bad_syntax"],
-            id="bad-where",
-        ),
-    ],
-)
 @pytest.mark.parametrize(
     ("content", "extra_args", "expected_err"),
     [
