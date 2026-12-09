@@ -129,3 +129,8 @@ def top_by_value(items: Iterable[T], n: int, key: Callable[[T], int]) -> list[T]
   - Non-matching rows increment `stats.filtered`; if all rows are filtered out, exit `0` with empty `stdout` and the `filtered` count on `stderr`.
 - mixed file (short, extra, blank, empty target, non-numeric) → correct result, invariant holds
 - BOM header; invalid UTF-8 bytes → processed, not malformed
+
+## 10. `--top` / `n=0` Contract
+
+- **Core (`top_by_count`):** Accepts `n >= 0`. When `n == 0`, it short-circuits and returns `[]` without consuming `keys`.
+- **CLI (`--top`):** Requires `n >= 1` via `argparse` (exits with code `2` on `<= 0`). Because the CLI always prints a `Stats` summary to `stderr`, allowing `--top 0` would bypass the pipeline and mislead the user with `rows_read: 0` on non-empty files.
