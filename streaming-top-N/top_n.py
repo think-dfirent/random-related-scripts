@@ -100,9 +100,9 @@ def top_by_count(
     keys: Iterable[str], n: int, max_keys: int = 1_000_000
 ) -> list[tuple[str, int]]:
     if n < 0:
-        raise ValueError(f"Invalid arguments: n must be >= 0. Got {n}")
+        raise ValueError(f"Invalid arguments: n must be >= 0, got {n}")
     if max_keys <= 0:
-        raise ValueError(f"Invalid argument: max_keys must be > 0. Got {max_keys} ")
+        raise ValueError(f"Invalid argument: max_keys must be > 0, got {max_keys} ")
     if n == 0:
         return []
     counts: Counter[str] = Counter()
