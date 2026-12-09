@@ -1,3 +1,5 @@
+import csv
+import io
 import itertools
 import tracemalloc
 from pathlib import Path
@@ -219,6 +221,28 @@ def test_iter_rows_keep_empty_cells():
     rows = list(iter_rows(records, header, stats))
     assert rows == [{"date": "", "srcip": "10.10.10.20"}]
     assert stats == Stats(rows_read=1)
+
+
+def test_iter_rows_oversized_field_counted_as_malformed_and_continues() -> None:
+    data = (
+        "src_ip,note\n"
+        "10.0.0.1,before\n"
+        f"10.0.0.2,{'x' * 200_000}\n"
+        "10.0.0.3,after\n"
+    )
+    reader = csv.reader(io.StringIO(data))
+    header = read_header(reader)
+    stats = Stats()
+
+    rows = list(iter_rows(reader, header, stats))
+
+    assert rows == [
+        {"src_ip": "10.0.0.1", "note": "before"},
+        {"src_ip": "10.0.0.3", "note": "after"},
+    ]
+    assert stats.rows_read == 3
+    assert stats.malformed == 1
+    assert stats.empty == 0
 
 
 def test_filter_rows_match():
@@ -799,9 +823,9 @@ def test_top_by_value_bounded_memory():
 
     peak_10k = measure_peak(10_000)
     peak_100k = measure_peak(100_000)
-    assert peak_100k < 2 * peak_10k, (
-        f"Expected bounded memory: peak_100k={peak_100k:,} B, peak_10k={peak_10k:,} B"
-    )
+    assert (
+        peak_100k < 2 * peak_10k
+    ), f"Expected bounded memory: peak_100k={peak_100k:,} B, peak_10k={peak_10k:,} B"
 
 
 def _parse_stats(stderr: str) -> dict[str, int]:
