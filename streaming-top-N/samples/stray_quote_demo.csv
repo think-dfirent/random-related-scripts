@@ -1,0 +1,12 @@
+timestamp,src_ip,action,note
+2026-12-09T11:00:00Z,10.0.0.1,deny,"stray quote opens here
+2026-12-09T11:00:01Z,10.0.0.1,deny,hidden row 1
+2026-12-09T11:00:02Z,10.0.0.2,deny,hidden row 2
+2026-12-09T11:00:03Z,10.0.0.3,deny,hidden row 3
+2026-12-09T11:00:04Z,10.0.0.4,deny,hidden row 4
+2026-12-09T11:00:05Z,10.0.0.5,deny,hidden row 5
+2026-12-09T11:00:06Z,10.0.0.6,deny,hidden row 6
+2026-12-09T11:00:07Z,10.0.0.7,deny,hidden row 7
+2026-12-09T11:00:08Z,10.0.0.8,deny,hidden row 8
+2026-12-09T11:00:09Z,10.0.0.9,deny,hidden row 9
+2026-12-09T11:00:10Z,10.0.0.10,deny,hidden row 10

@@ -26,9 +26,9 @@ Out of scope: pandas, SQLite, multiprocessing, approximate algorithms (Space-Sav
 ## 3. Filter (`--where col=val`)
 
 - One optional equality filter, parsed with `split("=", 1)` so values may contain `=`.
-- Case-insensitive (casefold() on both sides), exact match of the stripped cell.
+- Case-insensitive (`casefold()` on both sides), exact match. Both the cell and the filter value are stripped, so `--where "action=deny "` matches `deny`: a stray space in a shell argument should not silently return zero rows.
 - Bad syntax or unknown column → exit 2.
-- Non-matching rows → `stats.filtered` (not malformed). The summary shows `matched` and `filtered`.
+- Non-matching rows → `stats.filtered` (not malformed). The summary shows `filtered`, so a filter that matches nothing (e.g. `--where action=denied` on logs that say `deny`) is visible as `aggregated=0, filtered=N`.
 
 ## 4. Memory model
 
@@ -46,18 +46,22 @@ Rejected: "ignore new keys after the cap". An attacker floods 1M IPs early, a re
 
 ## 5. Bad rows
 
-| Case                                                  | Action | Counter     |
-| ----------------------------------------------------- | ------ | ----------- |
-| Blank line (`[]`)                                     | skip   | `empty`     |
-| Short row / extra columns (`len(row) != len(header)`) | skip   | `malformed` |
-| Empty/whitespace target cell (key or value column)    | skip   | `malformed` |
-| Non-numeric value in value mode                       | skip   | `malformed` |
-| Empty cell in an unused column                        | keep   | —           |
-| Row not matching `--where`                            | skip   | `filtered`  |
+| Case                                                       | Action | Counter     |
+| ---------------------------------------------------------- | ------ | ----------- |
+| Blank line (`[]`)                                          | skip   | `empty`     |
+| Short row / extra columns (`len(row) != len(header)`)      | skip   | `malformed` |
+| Empty/whitespace target cell (key or value column)         | skip   | `malformed` |
+| Non-numeric value in value mode                            | skip   | `malformed` |
+| Empty cell in an unused column                             | keep   | —           |
+| Row not matching `--where`                                 | skip   | `filtered`  |
+| Unparseable record (`csv.Error`, e.g. a field over 128 KB) | skip   | `malformed` |
 
 - Key and value cells are stripped, so `" 1.2.3.4"` and `"1.2.3.4"` are one key.
 - Order: structure check → filter → key/value validation. A row filtered out is never also counted as malformed.
 - Values are parsed with `int()`; fractional values are malformed (v1 targets integer counters; `float` would admit NaN/inf, which break heap ordering).
+- **`csv.Error` → malformed, keep going.** `iter_rows` pulls records with `next()` inside `try/except csv.Error` (a `for` loop cannot catch an error raised by the iterator itself). The bad record is counted in `rows_read` and `malformed`, and parsing resumes at the next record.
+  - Why not stop with exit 2: one oversized field (long User-Agent, URL, DNS query) would abort the analysis of the whole file. An attacker who can write one such field could blind the tool.
+  - Why not raise `csv.field_size_limit()`: the limit is what bounds memory per field. Raising or removing it lets a single row consume arbitrary memory.
 - **Invariant (tested):** `rows_read == empty + malformed + filtered + aggregated`. Nothing disappears without a counter.
 
 ## 6. Interface and pipeline
@@ -125,12 +129,21 @@ def top_by_value(items: Iterable[T], n: int, key: Callable[[T], int]) -> list[T]
 - `--max-keys`: exactly `max_keys` passes, `max_keys + 1` → exit 1, empty stdout
 - `--where` filtering:
   - Case-insensitive match via `casefold()` on both sides (`"Deny"` and `"DENY"` match `"deny"`).
-  - Cell value is stripped before comparison (`" deny "` matches `"deny"`), while the filter value is used as given (not stripped).
+  - Cell value and filter value are both stripped before comparison (`" deny "` matches `"deny "`).
   - Non-matching rows increment `stats.filtered`; if all rows are filtered out, exit `0` with empty `stdout` and the `filtered` count on `stderr`.
 - mixed file (short, extra, blank, empty target, non-numeric) → correct result, invariant holds
 - BOM header; invalid UTF-8 bytes → processed, not malformed
+- oversized field (200 KB) → that record is malformed, records before and after are still processed
 
 ## 10. `--top` / `n=0` Contract
 
 - **Core (`top_by_count`):** Accepts `n >= 0`. When `n == 0`, it short-circuits and returns `[]` without consuming `keys`.
 - **CLI (`--top`):** Requires `n >= 1` via `argparse` (exits with code `2` on `<= 0`). Because the CLI always prints a `Stats` summary to `stderr`, allowing `--top 0` would bypass the pipeline and mislead the user with `rows_read: 0` on non-empty files.
+
+## 11. Known limitations
+
+- **A stray quote swallows the rest of the file.** CSV allows quoted fields to span lines, and DESIGN keeps `newline=""` to support them. So one unclosed `"` in any cell makes `csv.reader` read every following line into that single field, up to the 128 KB field limit. Observed: a stray quote followed by 5,000 normal rows gives `rows_read=1, malformed=0`. The invariant still holds because it counts records, not physical lines, so the loss is silent. An attacker who can put a `"` into a logged field could hide what is logged after it.
+  - Not fixed in v1: rejecting multi-line fields would break legitimate exports.
+  - Possible mitigation: report physical lines (`reader.line_num`) as `lines_read` in the summary, so `lines_read=5002, rows_read=1` exposes the problem.
+- **Count mode memory is O(distinct keys)**, capped by `--max-keys` (§4). Approximate algorithms (Space-Saving, Count-Min) are out of scope.
+- **Values are ASCII digits only.** Negative, fractional, Unicode-digit and thousands-separated values are malformed by design (§5).

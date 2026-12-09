@@ -224,12 +224,7 @@ def test_iter_rows_keep_empty_cells():
 
 
 def test_iter_rows_oversized_field_counted_as_malformed_and_continues() -> None:
-    data = (
-        "src_ip,note\n"
-        "10.0.0.1,before\n"
-        f"10.0.0.2,{'x' * 200_000}\n"
-        "10.0.0.3,after\n"
-    )
+    data = f"src_ip,note\n10.0.0.1,before\n10.0.0.2,{'x' * 200_000}\n10.0.0.3,after\n"
     reader = csv.reader(io.StringIO(data))
     header = read_header(reader)
     stats = Stats()
@@ -952,11 +947,31 @@ def test_main_max_keys_exceeded_exits_one(
         ),
     ],
 )
+@pytest.mark.parametrize(
+    ("content", "extra_args", "expected_err"),
+    [
+        pytest.param(None, ["--field", "src_ip"], "No such file", id="missing-file"),
+        pytest.param("", ["--field", "src_ip"], "empty", id="empty-file"),
+        pytest.param(
+            "src_ip,bytes\n10.0.0.1,10\n",
+            ["--field", "missing"],
+            "no column",
+            id="missing-column",
+        ),
+        pytest.param(
+            "src_ip,action\n10.0.0.1,deny\n",
+            ["--field", "src_ip", "--where", "bad_syntax"],
+            "=",
+            id="bad-where",
+        ),
+    ],
+)
 def test_main_exit_two_on_input_errors(
     tmp_path: Path,
     capsys: pytest.CaptureFixture[str],
     content: str | None,
     extra_args: list[str],
+    expected_err: str,
 ) -> None:
     csv_file = tmp_path / "input.csv"
     if content is not None:
@@ -967,4 +982,4 @@ def test_main_exit_two_on_input_errors(
 
     assert code == 2
     assert captured.out == ""
-    assert captured.err.strip() != ""
+    assert expected_err.casefold() in captured.err.casefold()
