@@ -434,15 +434,16 @@ def test_iter_values_numeric():
         {"date": "2026-01-11", "bytes": "1_234"},
         {"date": "2026-01-11", "bytes": "1,234"},
         {"date": "2026-01-11", "bytes": "12.5"},
-        {"date": "2026-01-11", "bytes": "5"},
+        {"date": "2026-01-11", "bytes": "+5"},
         {"date": "2026-01-11", "bytes": "125"},
+        {"date": "2026-01-11", "bytes": "-5"},
     ]
     values = list(iter_values(iter(rows), "bytes", stats))
     assert values == [
-        ({"date": "2026-01-11", "bytes": "5"}, 5),
+        ({"date": "2026-01-11", "bytes": "+5"}, 5),
         ({"date": "2026-01-11", "bytes": "125"}, 125),
     ]
-    assert stats == Stats(aggregated=2, malformed=5)
+    assert stats == Stats(aggregated=2, malformed=6)
 
 
 def test_iter_values_lazy_test():
